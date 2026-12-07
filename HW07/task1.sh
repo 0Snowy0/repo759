@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #SBATCH -p instruction
 #SBATCH -J HW07_task1
-#SBATCH -t 0-01:00:00
+#SBATCH -t 0-00:30:00
 #SBATCH -o task1-%j.out -e task1-%j.err
 #SBATCH --gres=gpu:1 -c 1
 #SBATCH --mem=12G
@@ -19,14 +19,6 @@ for bd in 32 16; do
     t=$(./task1 $n $bd | sed -n '3p;6p;9p' | xargs)
     echo "$n $t" >> $out
   done
-done
-
-# Part c: best block_dim at n = 2^14. Each line: block_dim  t_int  t_float  t_double
-out="task1_blockdim.dat"
-: > $out
-for bd in 4 8 16 32; do
-  t=$(./task1 16384 $bd | sed -n '3p;6p;9p' | xargs)
-  echo "$bd $t" >> $out
 done
 
 # Sanity check with n not a multiple of block_dim (first/last for all 3 types)
