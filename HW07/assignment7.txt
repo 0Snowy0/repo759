@@ -1,0 +1,57 @@
+ECE 759 Assignment 7 -- Yanjun Yang
+(DRAFT: values in [brackets] come from the Euler runs -- fill them in from
+task1_32.dat, task1_16.dat, task1_blockdim.dat after `sbatch task1.sh`.)
+
+Task 1
+
+b) See task1.pdf (time vs n for int / float / double, block_dim = 32 and 16).
+
+c) The best block_dim at n = 2^14 was [BEST] (int [__] ms, float [__] ms,
+   double [__] ms; see task1_blockdim.dat for 4, 8, 16, 32).
+   Larger tiles mean each value loaded into shared memory gets reused
+   block_dim times, so global memory traffic drops by a factor of block_dim.
+   32 x 32 = 1024 threads is also the largest block allowed, so 32 gives the
+   most reuse per block. Very small tiles (4, 8) give little reuse, and blocks
+   of 16 or 64 threads are too small to keep an SM busy.
+
+d) Yes. At n = 2^14 int took [__] ms, float [__] ms, double [__] ms.
+   int and float are both 4 bytes, so they move the same amount of data and
+   use the same amount of shared memory per tile, and the GPU runs 32-bit
+   integer and float multiply-adds at similar rates, so their times are close.
+   double is 8 bytes: every tile load moves twice as many bytes from global
+   memory, each block needs twice the shared memory (16 KB at block_dim = 32),
+   so fewer blocks fit on an SM at once, and GPUs have fewer FP64 units than
+   FP32 units (a lot fewer on non-datacenter cards). All of this makes double
+   the slowest.
+
+e) Best HW06 (naive, one thread per element, no shared memory) runtime at
+   n = 2^14: 17506.7 ms (float, 1024 threads per block).
+   HW07 tiled, float, n = 2^14: [__] ms.
+   The tiled version is faster. In the naive kernel every thread reads a full
+   row of A and a full column of B straight from global memory, so each
+   element of A and B is read n times from slow DRAM. In the tiled kernel a
+   block loads a tile of A and a tile of B into shared memory once, then all
+   block_dim x block_dim threads reuse it, cutting global memory reads by a
+   factor of block_dim. Shared memory is on-chip and roughly 100x lower
+   latency than global memory, so the kernel is no longer limited by DRAM
+   bandwidth.
+
+f) HW02 mmul1 at n = 2^14 goes well beyond 10 minutes. My HW02 run of mmul1
+   at n = 1024 took 6944.78 ms. The work grows as n^3, so n = 2^14 is
+   (16384 / 1024)^3 = 4096 times more work: about 4096 x 6.9 s = 28,400 s,
+   roughly 8 hours (and likely worse, since the matrices no longer fit in any
+   cache). The GPU tiled version takes [__] ms.
+   The GPU wins because matrix multiplication is massively parallel: all n^2
+   output elements are independent. mmul1 computes them one at a time on a
+   single CPU core, while the GPU runs thousands of threads at once and the
+   tiling keeps them fed from fast shared memory. mmul1's loop order also
+   strides through B column by column, which misses the cache on almost every
+   access.
+
+Task 2
+
+b) See task2.pdf (time vs N for threads_per_block = 1024 and 256).
+   For small N the time is flat because it is dominated by kernel launch
+   overhead (a few microseconds per launch, and reduce launches 2-3 kernels).
+   For large N the time grows linearly with N, since the reduction is limited
+   by how fast it can read the N floats from global memory.
